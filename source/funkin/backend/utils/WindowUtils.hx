@@ -6,6 +6,38 @@ import openfl.Lib;
 import funkin.backend.utils.native.Windows;
 #end
 
+#if mac
+@:cppFileCode('
+#include <objc/objc.h>
+#include <objc/runtime.h>
+#include <objc/message.h>
+
+static void cne_setMacWindowOpaque(bool opaque) {
+	id nsApp = ((id (*)(Class, SEL))objc_msgSend)(objc_getClass("NSApplication"), sel_registerName("sharedApplication"));
+	if (!nsApp) return;
+
+	id win = ((id (*)(id, SEL))objc_msgSend)(nsApp, sel_registerName("mainWindow"));
+	if (!win) {
+		id windows = ((id (*)(id, SEL))objc_msgSend)(nsApp, sel_registerName("windows"));
+		if (windows) {
+			unsigned long count = ((unsigned long (*)(id, SEL))objc_msgSend)(windows, sel_registerName("count"));
+			if (count > 0) {
+				win = ((id (*)(id, SEL, unsigned long))objc_msgSend)(windows, sel_registerName("objectAtIndex:"), 0);
+			}
+		}
+	}
+	if (!win) return;
+
+	((void (*)(id, SEL, signed char))objc_msgSend)(win, sel_registerName("setOpaque:"), opaque ? 1 : 0);
+
+	Class nsColorClass = objc_getClass("NSColor");
+	id color = ((id (*)(Class, SEL))objc_msgSend)(nsColorClass, sel_registerName(opaque ? "blackColor" : "clearColor"));
+	((void (*)(id, SEL, id))objc_msgSend)(win, sel_registerName("setBackgroundColor:"), color);
+	((void (*)(id, SEL))objc_msgSend)(win, sel_registerName("invalidateShadow"));
+}
+')
+#end
+
 final class WindowUtils {
 	/**
 	 * Text title of the game application window.
@@ -56,6 +88,10 @@ final class WindowUtils {
 	static var __triedClosing:Bool = false;
 
 	@:dox(hide) public static function init() {
+		#if mac
+		setMacWindowOpaque(true);
+		#end
+
 		Lib.application.window.onClose.add(function () {
 			if (preventClosing && !__triedClosing) {
 				Lib.application.window.onClose.cancel();
@@ -64,6 +100,12 @@ final class WindowUtils {
 			if (onClosing != null) onClosing();
 		});
 	}
+
+	#if mac
+	public static function setMacWindowOpaque(opaque:Bool):Void {
+		untyped __cpp__('cne_setMacWindowOpaque({0})', opaque);
+	}
+	#end
 
 	/**
 	 * Resets the window title to the application name and resets the prefix and suffix.

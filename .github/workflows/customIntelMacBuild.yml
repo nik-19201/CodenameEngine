@@ -1,0 +1,59 @@
+name: Build macOS (Intel)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  buildMac:
+    name: Build macOS (macos-15-intel)
+    runs-on: macos-15-intel
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Setup Haxe
+        uses: krdlab/setup-haxe@v2
+        with:
+          haxe-version: 4.3.6
+
+      - name: Restore build cache
+        uses: actions/cache@v5
+        with:
+          key: cne-mac-intel-${{ github.ref_name }}-${{ hashFiles('hmm.json', 'Project.xml', 'source/**/*.hx') }}
+          restore-keys: |
+            cne-mac-intel-${{ github.ref_name }}-
+            cne-mac-intel-
+          path: |
+            ~/haxelib/
+            .haxelib/
+            .hxcpp_cache/
+            export/release/macos/obj/
+
+      - name: Install Haxelib dependencies
+        run: |
+          if [ -f hmm.json ]; then
+            haxelib --global install hmm
+            haxelib --global run hmm install
+          elif [ -f setup/unix.sh ]; then
+            chmod +x setup/unix.sh
+            ./setup/unix.sh
+          fi
+
+      - name: Build Codename Engine (macOS)
+        run: |
+          haxelib run lime build macos -release
+
+      - name: Set Mac App Permissions
+        run: |
+          chmod +x export/release/macos/bin/*.app/Contents/MacOS/*
+          find export/release/macos/bin/*.app -name "*.dylib" -exec chmod +x {} +
+
+      - name: Publish Artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: macBuild
+          path: export/release/macos/bin
+          compression-level: 1

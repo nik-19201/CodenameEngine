@@ -22,7 +22,7 @@ jobs:
       - name: Restore build cache
         uses: actions/cache@v5
         with:
-          key: cne-mac-intel-${{ github.ref_name }}-${{ hashFiles('hmm.json', 'Project.xml', 'source/**/*.hx') }}
+          key: cne-mac-intel-${{ github.ref_name }}-${{ hashFiles('hmm.json', 'setup/**', 'Project.xml', 'source/**/*.hx') }}
           restore-keys: |
             cne-mac-intel-${{ github.ref_name }}-
             cne-mac-intel-
@@ -34,13 +34,27 @@ jobs:
 
       - name: Install Haxelib dependencies
         run: |
+          mkdir -p ~/haxelib
+          haxelib setup ~/haxelib
           if [ -f hmm.json ]; then
-            haxelib --global install hmm
-            haxelib --global run hmm install
+            haxelib install hmm
+            haxelib run hmm install -y
           elif [ -f setup/unix.sh ]; then
             chmod +x setup/unix.sh
             ./setup/unix.sh
+          elif [ -f setup/setup-unix.sh ]; then
+            chmod +x setup/setup-unix.sh
+            ./setup/setup-unix.sh
+          elif [ -f setup/unix-haxelib.sh ]; then
+            chmod +x setup/unix-haxelib.sh
+            ./setup/unix-haxelib.sh
+          else
+            echo "Listing root and setup files:"
+            ls -la
+            ls -la setup/ || true
+            exit 1
           fi
+          haxelib list
 
       - name: Build Codename Engine (macOS)
         run: |

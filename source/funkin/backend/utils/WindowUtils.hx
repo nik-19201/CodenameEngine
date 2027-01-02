@@ -28,16 +28,24 @@ static void cne_setMacWindowOpaque(bool opaque) {
 	}
 	if (!win) return;
 
+	if (opaque) {
+		unsigned long currentMask = ((unsigned long (*)(id, SEL))objc_msgSend)(win, sel_registerName("styleMask"));
+		// NSWindowStyleMaskTitled (1) | Closable (2) | Miniaturizable (4) | Resizable (8)
+		unsigned long nativeMask = (currentMask | 15UL) & ~(1UL << 15);
+		((void (*)(id, SEL, unsigned long))objc_msgSend)(win, sel_registerName("setStyleMask:"), nativeMask);
+		((void (*)(id, SEL, signed char))objc_msgSend)(win, sel_registerName("setTitlebarAppearsTransparent:"), 0);
+	}
+
 	((void (*)(id, SEL, signed char))objc_msgSend)(win, sel_registerName("setOpaque:"), opaque ? 1 : 0);
 
 	Class nsColorClass = objc_getClass("NSColor");
-	id color = ((id (*)(Class, SEL))objc_msgSend)(nsColorClass, sel_registerName(opaque ? "blackColor" : "clearColor"));
+	id color = ((id (*)(Class, SEL))objc_msgSend)(nsColorClass, sel_registerName(opaque ? "windowBackgroundColor" : "clearColor"));
 	((void (*)(id, SEL, id))objc_msgSend)(win, sel_registerName("setBackgroundColor:"), color);
+	((void (*)(id, SEL, signed char))objc_msgSend)(win, sel_registerName("setHasShadow:"), 1);
 	((void (*)(id, SEL))objc_msgSend)(win, sel_registerName("invalidateShadow"));
 }
 ')
 #end
-
 final class WindowUtils {
 	/**
 	 * Text title of the game application window.
